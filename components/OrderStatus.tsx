@@ -54,7 +54,7 @@ export default function OrderStatus({ orderRef, token, variant, reason }: { orde
   const wrap = "mx-auto max-w-2xl px-5 pb-32 pt-44 text-center";
   if (state === "loading") return <div className={wrap}><div className="skeleton mx-auto h-48 max-w-md" /></div>;
   if (state === "notfound" || !order)
-    return <div className={wrap}><h1 className="display text-5xl">Order not found</h1><p className="mt-4 text-mute">This link is invalid or incomplete. Check the link in your confirmation email.</p><Link href="/shop" className="btn btn-dark mt-8">Back to shop</Link></div>;
+    return <div className={wrap}><h1 className="display text-5xl">Order not found</h1><p className="mt-4 text-mute">This link is invalid or incomplete. Please use the exact link shown after your payment, or contact support.</p><Link href="/shop" className="btn btn-dark mt-8">Back to shop</Link></div>;
 
   const paid = order.status === "paid";
   const confirming = order.status === "pending" || order.status === "authorized";
@@ -71,28 +71,31 @@ export default function OrderStatus({ orderRef, token, variant, reason }: { orde
       </div>
     );
 
-  if (variant === "failed" && paid) return <OrderBody order={order} />;
+  if (variant === "failed" && paid) return <OrderBody order={order} orderRef={orderRef} token={token} />;
   if (confirming)
-    return <div className={wrap}><p className="label text-gold">Confirming payment</p><h1 className="display mt-4 text-5xl">One moment…</h1><p className="mt-4 text-mute" role="status">We&apos;re waiting for payment confirmation from Razorpay. Don&apos;t pay again — this page will update automatically.{tries >= 10 && " This is taking longer than usual; if you were charged, your confirmation email will arrive once it clears."}</p></div>;
+    return <div className={wrap}><p className="label text-gold">Confirming payment</p><h1 className="display mt-4 text-5xl">One moment…</h1><p className="mt-4 text-mute" role="status">We&apos;re waiting for payment confirmation from Razorpay. Don&apos;t pay again — this page will update automatically.{tries >= 10 && " This is taking longer than usual; if you were charged, refresh this page in a few minutes or contact support with your order reference."}</p></div>;
   if (order.status === "failed")
     return <div className={wrap}><h1 className="display text-5xl">Payment unsuccessful</h1><p className="mt-4 text-mute">Order {order.orderRef} was not paid.</p><Link href={`/order/failed?ref=${orderRef}&t=${token}`} className="btn btn-dark mt-8">Try again</Link></div>;
-  return <OrderBody order={order} />;
+  return <OrderBody order={order} orderRef={orderRef} token={token} />;
 }
 
-function OrderBody({ order }: { order: Order }) {
+function OrderBody({ order, orderRef, token }: { order: Order; orderRef?: string; token?: string }) {
   const refunded = order.status === "refunded";
   return (
     <div className="mx-auto max-w-2xl px-5 pb-32 pt-40 md:pt-48">
       <p className="label text-gold">{refunded ? "Refunded" : "Payment confirmed"}</p>
       <h1 className="display mt-4 text-5xl md:text-7xl">{refunded ? "This order was refunded" : "Thank you."}</h1>
-      <p className="mt-5 text-mute">Order reference <strong className="text-ink">{order.orderRef}</strong>.{!refunded && " A confirmation email is sent to the address you provided if email is enabled."}</p>
+      <p className="mt-5 text-mute">Order reference <strong className="text-ink">{order.orderRef}</strong>.{!refunded && " Download your receipt below and keep this page's link to view the order again."}</p>
       {order.mode === "test" && <p className="mt-4 border border-champagne/50 bg-champagne/10 p-3 text-sm">TEST MODE — no real money was taken.</p>}
       <ul className="mt-10 divide-y divide-sand border-y border-sand">
         {order.items.map((i) => <li key={i.name} className="flex justify-between py-4"><span>{i.name} × {i.quantity}</span><span className="tabular-nums">{formatINR(i.linePaise)}</span></li>)}
       </ul>
       <div className="mt-4 flex justify-between text-lg"><span>Total {refunded ? "(refunded)" : "paid"}</span><strong className="tabular-nums">{formatINR(order.totalPaise)}</strong></div>
       <p className="mt-2 text-sm text-mute">Payment status: <span className="capitalize">{order.status}</span></p>
-      <Link href="/shop" className="btn btn-dark mt-10">Continue shopping</Link>
+      <div className="mt-10 flex flex-wrap gap-3">
+        {orderRef && token && <a href={`/api/orders/invoice?ref=${encodeURIComponent(orderRef)}&t=${encodeURIComponent(token)}`} download className="btn btn-dark">Download PDF receipt</a>}
+        <Link href="/shop" className="btn btn-ghost">Continue shopping</Link>
+      </div>
     </div>
   );
 }

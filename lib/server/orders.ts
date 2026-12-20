@@ -3,7 +3,6 @@ import { db } from "./db";
 import { newAccessToken, newOrderRef, hashToken, safeEqual } from "./security";
 import type { CustomerInput } from "../validation";
 import type { priceCart } from "../pricing";
-import { sendOrderConfirmation } from "./email";
 
 export type OrderRow = {
   id: string;
@@ -96,7 +95,7 @@ export async function getOrderItems(orderId: string) {
 /**
  * Idempotent transition to PAID. Safe to call from both the browser-verify route and the webhook,
  * concurrently and repeatedly: the SQL function only matches unpaid rows, so exactly one caller
- * "wins" and only that caller sends the confirmation email.
+ * "wins" (transitioned = true).
  */
 export async function markPaid(args: {
   razorpayOrderId: string;
@@ -114,11 +113,7 @@ export async function markPaid(args: {
   });
   if (error) throw new Error("markPaid failed");
   const rows = (data ?? []) as OrderRow[];
-  if (rows.length) {
-    await sendConfirmationOnce(rows[0].id);
-    return { transitioned: true };
-  }
-  return { transitioned: false };
+  return { transitioned: rows.length > 0 };
 }
 
 /** Records the payment id + verified timestamp on an already-paid order (webhook arrived first). */
@@ -143,25 +138,6 @@ export async function markAuthorized(razorpayOrderId: string, paymentId: string)
 }
 export async function markRefunded(razorpayOrderId: string) {
   await db().from("orders").update({ status: "refunded" }).eq("razorpay_order_id", razorpayOrderId).eq("status", "paid");
-}
-
-async function sendConfirmationOnce(orderId: string) {
-  // Claim the email slot atomically; only one caller gets a row back.
-  const { data: claimed } = await db()
-    .from("orders")
-    .update({ email_sent_at: new Date().toISOString() })
-    .eq("id", orderId)
-    .eq("status", "paid")
-    .is("email_sent_at", null)
-    .select("*")
-    .maybeSingle();
-  if (!claimed) return;
-  const items = await getOrderItems(orderId);
-  const sent = await sendOrderConfirmation(claimed as OrderRow, items);
-  if (!sent) {
-    // Not configured or provider error: release the claim so a later retry/manual resend is possible.
-    await db().from("orders").update({ email_sent_at: null }).eq("id", orderId);
-  }
 }
 
 /** Records a webhook delivery. Returns false when this event id was already processed. */
