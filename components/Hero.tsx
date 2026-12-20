@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import StudioHero from "./StudioHero";
+import Showcase3D from "./Showcase3D";
 
 export default function Hero() {
   const mx = useMotionValue(0);
@@ -85,7 +85,7 @@ export default function Hero() {
         </div>
 
         <div className="relative z-0 [container-type:inline-size]">
-          <StudioHero sx={sx} sy={sy} />
+          <Showcase3D sx={sx} sy={sy} />
         </div>
       </div>
     </section>
