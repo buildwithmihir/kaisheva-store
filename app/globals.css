@@ -115,3 +115,11 @@ body {
   100% { transform: translate3d(var(--dx, 12px), -140px, 0); opacity: 0; }
 }
 .dust { position: absolute; border-radius: 9999px; background: radial-gradient(circle, rgba(255,226,150,.95), rgba(255,226,150,0) 70%); animation: drift var(--dur, 9s) linear infinite; animation-delay: var(--del, 0s); }
+
+
+/* Hero 3D showcase: spinning halo + silhouette-clipped light sweep */
+@keyframes halo-spin { to { rotate: 360deg; } }
+.halo-ring { background: conic-gradient(from 0deg, rgba(255,226,150,0), rgba(255,226,150,.45), rgba(255,226,150,0) 40%, rgba(255,255,255,.35) 60%, rgba(255,226,150,0)); -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 80%, transparent 100%); mask: radial-gradient(closest-side, transparent 78%, #000 80%, transparent 100%); animation: halo-spin 18s linear infinite; opacity: .8; }
+@keyframes sheen-sweep { 0%, 55% { background-position: -160% 0; } 100% { background-position: 260% 0; } }
+.sheen { background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%) no-repeat; background-size: 60% 100%; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; mix-blend-mode: soft-light; animation: sheen-sweep 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .halo-ring, .sheen { animation: none; } }
