@@ -60,7 +60,7 @@ const items: Item[] = [
     src: "/products/moon-glow-cream.png",
     w: 706,
     h: 619,
-    height: 26,
+    height: 31,
     bob: 5.8,
   },
   {
@@ -74,8 +74,8 @@ const items: Item[] = [
   },
 ];
 
-const RING = 33; // ring radius in cqw (bigger = products further apart)
-const PITCH = 9; // camera looks slightly down at the ring (degrees)
+const RING = 35; // ring radius in cqw (bigger = products further apart)
+const PITCH = 12; // camera looks slightly down at the ring (degrees)
 const PACK_STEP = 360 / items.length;
 const AUTO_SPEED = 14; // degrees per second
 
@@ -222,7 +222,7 @@ export default function Showcase3D({
     <div className="relative mx-auto w-full max-w-[680px]">
       <div
         className="relative h-[78cqw] w-full select-none"
-        style={{ perspective: "1150px", touchAction: "pan-y", cursor: "grab" }}
+        style={{ perspective: "800px", touchAction: "pan-y", cursor: "grab" }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -267,14 +267,42 @@ export default function Showcase3D({
             rotateY: rotY,
           }}
         >
-          {/* polished stone floor: soft light pool, no hard edge, no ring */}
+          {/* turntable: soft light pool + polished disc + two fine rim rings on the floor */}
           <div
             aria-hidden
             className="absolute left-1/2 top-[78%] -ml-[56cqw] -mt-[56cqw] h-[112cqw] w-[112cqw] rounded-full"
             style={{
               transform: "rotateX(90deg)",
               background:
-                "radial-gradient(closest-side, rgba(255,246,222,.38), rgba(228,208,164,.16) 55%, rgba(228,208,164,0) 100%)",
+                "radial-gradient(closest-side, rgba(255,246,222,.34), rgba(228,208,164,.14) 55%, rgba(228,208,164,0) 100%)",
+            }}
+          />
+          <div
+            aria-hidden
+            className="absolute left-1/2 top-[78%] rounded-full"
+            style={{
+              width: `${(RING + 16) * 2}cqw`,
+              height: `${(RING + 16) * 2}cqw`,
+              marginLeft: `-${RING + 16}cqw`,
+              marginTop: `-${RING + 16}cqw`,
+              transform: "rotateX(90deg)",
+              background:
+                "radial-gradient(closest-side, rgba(255,250,236,.55), rgba(240,222,184,.34) 70%, rgba(190,160,100,.3) 100%)",
+              boxShadow:
+                "inset 0 0 0 1.5px rgba(255,255,255,.55), inset 0 0 3cqw rgba(120,90,40,.28), 0 0 4cqw rgba(90,60,20,.22)",
+            }}
+          />
+          <div
+            aria-hidden
+            className="absolute left-1/2 top-[78%] rounded-full"
+            style={{
+              width: `${(RING + 5) * 2}cqw`,
+              height: `${(RING + 5) * 2}cqw`,
+              marginLeft: `-${RING + 5}cqw`,
+              marginTop: `-${RING + 5}cqw`,
+              transform: "rotateX(90deg)",
+              boxShadow:
+                "inset 0 0 0 1px rgba(150,115,55,.45), 0 0 0 1px rgba(255,255,255,.35)",
             }}
           />
 
@@ -343,10 +371,14 @@ function Pack({
   const stripW = (r * STEP * D * 1.1).toFixed(3); // slight overlap hides seams
   // cancel the ring's rotation so the label always faces the viewer
   // keeps ~20% of the ring turn, so side packs show real roundness
-  const face = useTransform(angle, (v) => -0.8 * (v + i * PACK_STEP));
+  const face = useTransform(angle, (v) => -(v + i * PACK_STEP));
   // 1 = pack in front, -1 = pack at the back
   const facing = useTransform(angle, (v) => Math.cos((v + i * PACK_STEP) * D));
-  const haze = useTransform(facing, (c) => ((1 - c) / 2) * 0.42);
+  // depth of field + haze: back packs are smaller, softer and slightly washed out
+  const dof = useTransform(facing, (c) => {
+    const k = (1 - c) / 2; // 0 = in front, 1 = at the back
+    return `blur(${(Math.pow(k, 1.5) * 0.55).toFixed(3)}cqw) brightness(${(1 - k * 0.3).toFixed(3)}) saturate(${(1 - k * 0.3).toFixed(3)})`;
+  });
   return (
     // place this pack on the ring
     <div
@@ -363,7 +395,6 @@ function Pack({
           width: `${widthCqw}cqw`,
           transformStyle: "preserve-3d",
           rotateY: face,
-          ["--haze" as string]: haze,
         }}
       >
         {/* contact shadows lying flat on the floor: broad soft one + tight dark one right under the pack */}
@@ -419,9 +450,9 @@ function Pack({
           }}
         />
 
-        <div
+        <motion.div
           className="absolute inset-0"
-          style={{ transformStyle: "preserve-3d" }}
+          style={{ transformStyle: "flat", filter: dof }}
         >
           {/* the cylinder: thin strips of the photo laid around a curved surface */}
           {strips.map((s) => (
@@ -439,11 +470,26 @@ function Pack({
                 backgroundPosition: `${s.bgPosX}% 0`,
                 backfaceVisibility: "hidden",
                 transform: `rotateY(${s.a}deg) translateZ(${r}cqw)${s.flip ? " scaleX(-1)" : ""}`,
-                filter: `brightness(calc(${s.shade.toFixed(3)} * (1 - var(--haze) * 0.45)))`,
               }}
             />
           ))}
-        </div>
+
+          {/* one smooth light/shade pass over the whole cylinder (no per-strip seams), clipped to the silhouette */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              WebkitMaskImage: `url(${it.src})`,
+              maskImage: `url(${it.src})`,
+              WebkitMaskSize: "100% 100%",
+              maskSize: "100% 100%",
+              WebkitMaskRepeat: "no-repeat",
+              maskRepeat: "no-repeat",
+              background:
+                "linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 70%, rgba(40,24,8,.26) 100%), linear-gradient(90deg, rgba(30,18,6,.5) 0%, rgba(30,18,6,.12) 9%, rgba(255,255,255,0) 19%, rgba(255,255,255,.5) 29%, rgba(255,255,255,0) 39%, rgba(255,255,255,0) 64%, rgba(255,255,255,.14) 74%, rgba(30,18,6,.14) 86%, rgba(30,18,6,.55) 100%)",
+            }}
+          />
+        </motion.div>
       </motion.div>
       <span className="sr-only">{it.name}</span>
     </div>
