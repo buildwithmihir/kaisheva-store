@@ -19,6 +19,9 @@ import {
  *  - Each pack counter-rotates, so its label always faces the viewer while it travels around the ring.
  *  - Auto-rotates, drag/swipe to spin (with inertia), arrows + dots to jump to a product.
  *
+ * Realism: packs stand on the surface (no floating), soft two-layer contact shadows, a faded floor reflection,
+ * a glossy highlight + edge falloff masked to each pack's silhouette, and distance haze on the packs at the back.
+ *
  * height = pack height in cqw (container-width units). Radius of the ring = RING (cqw).
  */
 type Item = {
@@ -72,7 +75,7 @@ const items: Item[] = [
 ];
 
 const RING = 33; // ring radius in cqw (bigger = products further apart)
-const PITCH = 11; // camera looks slightly down at the ring (degrees)
+const PITCH = 9; // camera looks slightly down at the ring (degrees)
 const PACK_STEP = 360 / items.length;
 const AUTO_SPEED = 14; // degrees per second
 
@@ -101,8 +104,8 @@ const strips = (() => {
     // light from upper-left: bright on the left/centre, falling off toward the right and the back
     const front = Math.abs(a) <= 90;
     const shade = front
-      ? Math.min(1.06, Math.max(0.42, 0.5 + 0.58 * Math.cos((a + 26) * D)))
-      : 0.38;
+      ? Math.min(1.04, Math.max(0.6, 0.62 + 0.46 * Math.cos((a + 24) * D)))
+      : 0.5;
     out.push({
       a,
       bgSize: `${100 / frac}% 100%`,
@@ -113,15 +116,6 @@ const strips = (() => {
   }
   return out;
 })();
-
-const dust = [
-  { l: "10%", b: "30%", s: 5, dur: 9, del: 0, dx: 14 },
-  { l: "26%", b: "22%", s: 3, dur: 11, del: 2, dx: -10 },
-  { l: "46%", b: "34%", s: 4, dur: 8, del: 4, dx: 8 },
-  { l: "62%", b: "24%", s: 6, dur: 12, del: 1, dx: -14 },
-  { l: "78%", b: "32%", s: 3, dur: 10, del: 5, dx: 12 },
-  { l: "88%", b: "20%", s: 5, dur: 9, del: 3, dx: -8 },
-];
 
 export default function Showcase3D({
   sx,
@@ -233,16 +227,10 @@ export default function Showcase3D({
           dragging.current = false;
         }}
       >
-        {/* soft glow behind the scene (flat) */}
-        <motion.div
+        {/* soft window light behind the scene (static, like a real studio) */}
+        <div
           aria-hidden
-          className="absolute inset-x-[2%] top-[4%] bottom-[14%] rounded-full bg-[radial-gradient(closest-side,rgba(255,232,170,.8),transparent)] blur-2xl"
-          animate={
-            reduce
-              ? undefined
-              : { opacity: [0.55, 1, 0.55], scale: [0.95, 1.05, 0.95] }
-          }
-          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute inset-x-[4%] top-[6%] bottom-[16%] rounded-full bg-[radial-gradient(closest-side,rgba(255,240,205,.7),transparent)] opacity-70 blur-2xl"
         />
 
         {/* camera tilt */}
@@ -255,24 +243,14 @@ export default function Showcase3D({
             rotateY: rotY,
           }}
         >
-          {/* floor disc + ring, lying flat */}
+          {/* polished stone floor: soft light pool, no hard edge, no ring */}
           <div
             aria-hidden
-            className="absolute left-1/2 top-[78%] h-[96cqw] w-[96cqw] -ml-[48cqw] -mt-[48cqw] rounded-full"
+            className="absolute left-1/2 top-[78%] -ml-[56cqw] -mt-[56cqw] h-[112cqw] w-[112cqw] rounded-full"
             style={{
               transform: "rotateX(90deg)",
               background:
-                "radial-gradient(closest-side, rgba(255,246,222,.85), rgba(235,215,170,.45) 62%, rgba(235,215,170,0) 100%)",
-              boxShadow: "inset 0 0 0 1px rgba(183,156,82,.35)",
-            }}
-          />
-          <div
-            aria-hidden
-            className="absolute left-1/2 top-[78%] -ml-[33cqw] -mt-[33cqw] rounded-full border border-[#b79c52]/50"
-            style={{
-              height: `${RING * 2}cqw`,
-              width: `${RING * 2}cqw`,
-              transform: "rotateX(90deg) translateZ(.1cqw)",
+                "radial-gradient(closest-side, rgba(255,248,230,.6), rgba(228,208,164,.3) 55%, rgba(228,208,164,0) 100%)",
             }}
           />
 
@@ -285,25 +263,6 @@ export default function Showcase3D({
               <Pack key={it.slug} it={it} i={i} angle={angle} reduce={reduce} />
             ))}
           </motion.div>
-
-          {!reduce &&
-            dust.map((d, i) => (
-              <span
-                key={i}
-                aria-hidden
-                className="dust"
-                style={{
-                  left: d.l,
-                  bottom: d.b,
-                  width: d.s,
-                  height: d.s,
-                  ["--dur" as string]: `${d.dur}s`,
-                  ["--del" as string]: `${d.del}s`,
-                  ["--dx" as string]: `${d.dx}px`,
-                  transform: `translateZ(${(i % 3) * 8 - 6}cqw)`,
-                }}
-              />
-            ))}
         </motion.div>
       </div>
 
@@ -359,7 +318,20 @@ function Pack({
   const r = (widthCqw / 2) * (it.girth ?? 1); // cylinder radius of the pack itself
   const stripW = (r * STEP * D * 1.1).toFixed(3); // slight overlap hides seams
   // cancel the ring's rotation so the label always faces the viewer
-  const face = useTransform(angle, (v) => -(v + i * PACK_STEP));
+  // keeps ~20% of the ring turn, so side packs show real roundness
+  const face = useTransform(angle, (v) => -0.8 * (v + i * PACK_STEP));
+  // 1 = pack in front, -1 = pack at the back
+  const facing = useTransform(angle, (v) => Math.cos((v + i * PACK_STEP) * D));
+  const gloss = useTransform(facing, (c) => 0.3 + 0.7 * Math.max(0, c));
+  const haze = useTransform(facing, (c) => ((1 - c) / 2) * 0.42);
+  const sil = {
+    WebkitMaskImage: `url(${it.src})`,
+    maskImage: `url(${it.src})`,
+    WebkitMaskSize: "100% 100%",
+    maskSize: "100% 100%",
+    WebkitMaskRepeat: "no-repeat",
+    maskRepeat: "no-repeat",
+  } as const;
 
   return (
     // place this pack on the ring
@@ -379,30 +351,51 @@ function Pack({
           rotateY: face,
         }}
       >
-        {/* contact shadow lying flat on the floor */}
+        {/* contact shadows lying flat on the floor: broad soft one + tight dark one right under the pack */}
         <div
           aria-hidden
-          className="absolute left-1/2 rounded-[50%] bg-[#3a2a10]/55 blur-[7px]"
+          className="absolute left-1/2 rounded-[50%] bg-[#4a3414]/30 blur-[14px]"
           style={{
-            width: "170%",
-            height: `${Math.max(it.height * 0.3, 9)}cqw`,
-            bottom: `-${Math.max(it.height * 0.15, 4.5)}cqw`,
-            marginLeft: "-85%",
+            width: "210%",
+            height: `${Math.max(it.height * 0.2, 8)}cqw`,
+            bottom: `-${Math.max(it.height * 0.1, 4)}cqw`,
+            marginLeft: "-105%",
+            transform: "rotateX(90deg)",
+          }}
+        />
+        <div
+          aria-hidden
+          className="absolute left-1/2 rounded-[50%] bg-[#1c1206]/75 blur-[4px]"
+          style={{
+            width: "118%",
+            height: "3.2cqw",
+            bottom: "-1.6cqw",
+            marginLeft: "-59%",
             transform: "rotateX(90deg)",
           }}
         />
 
-        {/* gentle float */}
-        <motion.div
+        {/* faded reflection on the polished floor */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-0 top-full h-full w-full"
+          style={{
+            backgroundImage: `url(${it.src})`,
+            backgroundSize: "100% 100%",
+            backgroundRepeat: "no-repeat",
+            transform: "scaleY(-1)",
+            opacity: 0.5,
+            filter: "blur(1.2px) brightness(.92)",
+            WebkitMaskImage:
+              "linear-gradient(to top, rgba(0,0,0,.55), transparent 48%)",
+            maskImage:
+              "linear-gradient(to top, rgba(0,0,0,.55), transparent 48%)",
+          }}
+        />
+
+        <div
           className="absolute inset-0"
           style={{ transformStyle: "preserve-3d" }}
-          animate={reduce ? undefined : { y: [0, -8, 0] }}
-          transition={{
-            duration: it.bob,
-            delay: i * 0.4,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
         >
           {/* the cylinder: thin strips of the photo laid around a curved surface */}
           {strips.map((s) => (
@@ -423,7 +416,32 @@ function Pack({
               }}
             />
           ))}
-        </motion.div>
+
+          {/* glossy highlight + edge falloff, clipped to the pack's silhouette */}
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              ...sil,
+              opacity: gloss,
+              transform: `translateZ(${(r + 0.25).toFixed(2)}cqw)`,
+              background:
+                "linear-gradient(180deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 72%, rgba(30,18,6,.24) 100%), linear-gradient(90deg, rgba(30,18,6,.36) 0%, rgba(30,18,6,0) 14%, rgba(255,255,255,0) 23%, rgba(255,255,255,.46) 30%, rgba(255,255,255,0) 39%, rgba(255,255,255,0) 66%, rgba(255,255,255,.16) 76%, rgba(255,255,255,0) 84%, rgba(30,18,6,.2) 90%, rgba(30,18,6,.58) 100%)",
+            }}
+          />
+
+          {/* distance haze: packs at the back look farther away and softer */}
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              ...sil,
+              opacity: haze,
+              transform: `translateZ(${(r + 0.4).toFixed(2)}cqw)`,
+              backgroundColor: "#d6c5a0",
+            }}
+          />
+        </div>
       </motion.div>
       <span className="sr-only">{it.name}</span>
     </div>
