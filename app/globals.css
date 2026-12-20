@@ -125,3 +125,8 @@ body {
 @keyframes sheen-sweep { 0%, 55% { background-position: -160% 0; } 100% { background-position: 260% 0; } }
 .sheen { background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%) no-repeat; background-size: 60% 100%; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; mix-blend-mode: soft-light; animation: sheen-sweep 6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .halo-ring, .sheen { animation: none; } }
+
+/* Studio hero: slow light sweep over the photo */
+@keyframes studio-sweep { 0%, 50% { transform: translateX(-130%) skewX(-18deg); opacity: 0; } 58% { opacity: 1; } 100% { transform: translateX(260%) skewX(-18deg); opacity: 0; } }
+.studio-sweep::before { content: ""; position: absolute; top: -10%; bottom: -10%; left: 0; width: 28%; background: linear-gradient(90deg, transparent, rgba(255,244,214,.26), transparent); mix-blend-mode: soft-light; animation: studio-sweep 9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .studio-sweep::before { animation: none; opacity: 0; } }
