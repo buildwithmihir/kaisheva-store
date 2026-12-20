@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #f6f1e7;
+  --color-cream: #ece3d2;
+  --color-sand: #d9ccb2;
+  --color-champagne: #b99a5b;
+  --color-gold: #a1823f;
+  --color-olive: #3d4630;
+  --color-moss: #5b6746;
+  --color-ink: #25251c;
+  --color-night: #14150f;
+  --color-mute: #6d6a58;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond Variable", "Cormorant Garamond", Georgia, serif;
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--color-champagne); color: white; }
+
+/* Paper grain, very subtle */
+.grain::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .25  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@layer components {
+.label { font-size: 11px; letter-spacing: .28em; text-transform: uppercase; font-weight: 500; }
+.display { font-family: var(--font-serif); font-weight: 400; letter-spacing: -.01em; line-height: 1.02; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 48px; padding: 0 1.75rem;
+  font-size: 12px; letter-spacing: .2em; text-transform: uppercase; font-weight: 500;
+  transition: background-color .5s var(--ease-lux), color .5s var(--ease-lux), transform .3s var(--ease-lux), border-color .5s;
+  cursor: pointer; border: 1px solid transparent; white-space: nowrap;
+}
+.btn:active { transform: scale(.975); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-dark { background: var(--color-olive); color: var(--color-ivory); }
+.btn-dark:hover:not(:disabled) { background: var(--color-night); }
+.btn-ghost { border-color: currentColor; }
+.btn-ghost:hover:not(:disabled) { background: var(--color-ink); color: var(--color-ivory); border-color: var(--color-ink); }
+.btn-light { background: var(--color-ivory); color: var(--color-night); }
+.btn-light:hover:not(:disabled) { background: var(--color-champagne); color: white; }
+
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--color-gold); outline-offset: 3px;
+}
+
+@layer components {
+.field {
+  width: 100%; min-height: 48px; padding: .75rem .9rem; background: rgba(255,255,255,.55);
+  border: 1px solid var(--color-sand); font-size: 16px; transition: border-color .3s, background .3s;
+}
+.field:focus { border-color: var(--color-olive); background: #fff; outline: none; }
+.field[aria-invalid="true"] { border-color: #9b3b2e; }
+
+}
+
+.skeleton { background: linear-gradient(90deg, var(--color-cream), var(--color-ivory), var(--color-cream)); background-size: 200% 100%; animation: sheen 1.6s infinite; }
+@keyframes sheen { to { background-position: -200% 0; } }
+
+.pack-shadow { filter: drop-shadow(0 22px 22px rgba(60, 42, 20, .22)); }
+.tilt { transform-style: preserve-3d; will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+@layer components {
+.link-u { position: relative; padding-block: 6px; }
+.link-u::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .6s var(--ease-lux); }
+.link-u:hover::after, .link-u[aria-current="page"]::after { transform: scaleX(1); transform-origin: left; }
+}

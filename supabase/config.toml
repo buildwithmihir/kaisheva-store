@@ -1,0 +1,2 @@
+# Minimal Supabase CLI project file. Regenerate a full one with `npx supabase init` if you want local dev (`supabase start`).
+project_id = "kaisheva-store"
