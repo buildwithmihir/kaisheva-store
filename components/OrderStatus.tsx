@@ -52,7 +52,7 @@ export default function OrderStatus({ orderRef, token, variant, reason }: { orde
   }
 
   const wrap = "mx-auto max-w-2xl px-5 pb-32 pt-44 text-center";
-  if (state === "loading") return <div className={wrap}><div className="skeleton mx-auto h-48 max-w-md" /></div>;
+  if (state === "loading") return <div className={wrap}><p className="label text-gold" role="status">Please wait, preparing your receipt…</p><div className="skeleton mx-auto mt-6 h-48 max-w-md" /></div>;
   if (state === "notfound" || !order)
     return <div className={wrap}><h1 className="display text-5xl">Order not found</h1><p className="mt-4 text-mute">This link is invalid or incomplete. Please use the exact link shown after your payment, or contact support.</p><Link href="/shop" className="btn btn-dark mt-8">Back to shop</Link></div>;
 

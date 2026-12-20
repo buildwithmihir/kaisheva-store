@@ -32,7 +32,7 @@ export function loadRazorpay(): Promise<boolean> {
 /** Opens Razorpay's official hosted Checkout. Card/UPI details never touch our site. */
 export async function openCheckout(
   s: CheckoutSession,
-  cb: { onPaid: (status: string) => void; onFailed: () => void; onDismiss: () => void; onError: (m: string) => void },
+  cb: { onVerifying?: () => void; onPaid: (status: string) => void; onFailed: () => void; onDismiss: () => void; onError: (m: string) => void },
 ) {
   if (!(await loadRazorpay()) || !window.Razorpay) return cb.onError("Could not load the secure payment window. Check your connection and try again.");
   let finished = false;
@@ -47,19 +47,25 @@ export async function openCheckout(
     theme: { color: "#3d4630" },
     modal: { ondismiss: () => { if (!finished) cb.onDismiss(); } },
     handler: async (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-      finished = true;
-      try {
-        const res = await fetch("/api/checkout/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ orderRef: s.orderRef, token: s.token, ...r }),
-        });
-        const j = await res.json();
-        if (res.ok && (j.status === "paid" || j.status === "processing")) cb.onPaid(j.status);
-        else cb.onFailed();
-      } catch {
-        cb.onFailed();
-      }
+            finished = true;
+            cb.onVerifying?.();
+            try {
+              const res = await fetch("/api/checkout/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderRef: s.orderRef,
+                  token: s.token,
+                  ...r,
+                }),
+              });
+              const j = await res.json();
+              if (res.ok && (j.status === "paid" || j.status === "processing"))
+                cb.onPaid(j.status);
+              else cb.onFailed();
+            } catch {
+              cb.onFailed();
+            }
     },
   });
   // A failed attempt keeps Razorpay's modal open so the customer can try another method;

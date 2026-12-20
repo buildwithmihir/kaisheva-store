@@ -26,6 +26,7 @@ export default function CheckoutClient() {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [banner, setBanner] = useState("");
   const lock = useRef(false); // prevents accidental double submission
 
@@ -59,10 +60,17 @@ export default function CheckoutClient() {
       const s = j as CheckoutSession;
       const q = `ref=${encodeURIComponent(s.orderRef)}&t=${encodeURIComponent(s.token)}`;
       await openCheckout(s, {
-        onPaid: () => { clear(); router.push(`/order/success?${q}`); },
+        onVerifying: () => setVerifying(true),
+        onPaid: () => {
+          clear();
+          router.push(`/order/success?${q}`);
+        },
         onFailed: () => router.push(`/order/failed?${q}&reason=failed`),
         onDismiss: () => router.push(`/order/failed?${q}&reason=cancelled`),
-        onError: (m) => { setBanner(m); release(); },
+        onError: (m) => {
+          setBanner(m);
+          release();
+        },
       });
       // Razorpay's modal is now open; re-enable the form only if the customer returns without paying.
       setTimeout(release, 1500);
@@ -71,7 +79,23 @@ export default function CheckoutClient() {
       release();
     }
   }
-
+  if (verifying)
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="mx-auto max-w-xl px-5 pb-32 pt-44 text-center"
+      >
+        <p className="label text-gold">Payment received</p>
+        <h1 className="display mt-4 text-4xl md:text-5xl">
+          Please wait, preparing your receipt…
+        </h1>
+        <p className="mt-4 text-mute">
+          This takes a few seconds. Please don&apos;t close or refresh this
+          page.
+        </p>
+      </div>
+    );
   if (!ready) return <div className="mx-auto max-w-3xl px-5 pt-40"><div className="skeleton h-64" /></div>;
   if (lines.length === 0)
     return (
