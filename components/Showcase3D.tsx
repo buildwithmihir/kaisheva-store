@@ -79,51 +79,7 @@ const PITCH = 12; // camera looks slightly down at the ring (degrees)
 const PACK_STEP = 360 / items.length;
 const AUTO_SPEED = 14; // degrees per second
 
-// ---- cylinder strip table (same for every pack) ----
-const STEP = 5; // degrees per strip (smaller = smoother, heavier)
-const MAX = 92; // strips go a bit past 90° so edges stay closed
 const D = Math.PI / 180;
-const strips = (() => {
-  const out: {
-    a: number;
-    bgSize: string;
-    bgPosX: number;
-    shade: number;
-    flip: boolean;
-  }[] = [];
-  for (let a = -MAX; a <= MAX; a += STEP) {
-    const lo = a - STEP / 2,
-      hi = a + STEP / 2;
-    const us = [Math.sin(lo * D), Math.sin(hi * D)];
-    if (lo < 90 && hi > 90) us.push(1);
-    if (lo < -90 && hi > -90) us.push(-1);
-    const xa = (Math.min(...us) + 1) / 2;
-    let frac = (Math.max(...us) + 1) / 2 - xa;
-    frac = Math.max(frac, 0.012);
-    const posX = Math.min(100, Math.max(0, (xa / (1 - frac)) * 100));
-    // light from upper-left: bright on the left/centre, falling off toward the right and the back
-    const front = Math.abs(a) <= 90;
-    const shade = front
-      ? Math.min(
-          1.12,
-          Math.max(
-            0.5,
-            0.52 +
-              0.5 * Math.cos((a + 28) * D) +
-              0.2 * Math.exp(-(((a + 34) / 9) ** 2)),
-          ),
-        )
-      : 0.5;
-    out.push({
-      a,
-      bgSize: `${100 / frac}% 100%`,
-      bgPosX: posX,
-      shade,
-      flip: Math.abs(a) > 90,
-    });
-  }
-  return out;
-})();
 
 export default function Showcase3D({
   sx,
@@ -368,17 +324,18 @@ function Pack({
 }) {
   const widthCqw = (it.height * it.w) / it.h;
   const r = (widthCqw / 2) * (it.girth ?? 1); // cylinder radius of the pack itself
-  const stripW = (r * STEP * D * 1.1).toFixed(3); // slight overlap hides seams
   // cancel the ring's rotation so the label always faces the viewer
   // keeps ~20% of the ring turn, so side packs show real roundness
   const face = useTransform(angle, (v) => -(v + i * PACK_STEP));
   // 1 = pack in front, -1 = pack at the back
   const facing = useTransform(angle, (v) => Math.cos((v + i * PACK_STEP) * D));
-  // depth of field + haze: back packs are smaller, softer and slightly washed out
-  const dof = useTransform(facing, (c) => {
-    const k = (1 - c) / 2; // 0 = in front, 1 = at the back
-    return `blur(${(Math.pow(k, 1.5) * 0.55).toFixed(3)}cqw) brightness(${(1 - k * 0.3).toFixed(3)}) saturate(${(1 - k * 0.3).toFixed(3)})`;
-  });
+  // depth of field: 0 = in front, 1 = at the back
+  const depth = useTransform(facing, (c) => (1 - c) / 2);
+  const softO = useTransform(depth, (k) =>
+    Math.min(1, Math.pow(k, 1.7) * 1.15),
+  );
+  const sharpO = useTransform(softO, (o) => 1 - o * 0.75);
+  const hazeO = useTransform(depth, (k) => k * 0.3);
   return (
     // place this pack on the ring
     <div
@@ -450,31 +407,44 @@ function Pack({
           }}
         />
 
-        <motion.div
-          className="absolute inset-0"
-          style={{ transformStyle: "flat", filter: dof }}
-        >
-          {/* the cylinder: thin strips of the photo laid around a curved surface */}
-          {strips.map((s) => (
-            <div
-              key={s.a}
-              aria-hidden
-              className="pointer-events-none absolute top-0 h-full"
-              style={{
-                left: "50%",
-                width: `${stripW}cqw`,
-                marginLeft: `-${(Number(stripW) / 2).toFixed(3)}cqw`,
-                backgroundImage: `url(${it.src})`,
-                backgroundRepeat: "no-repeat",
-                backgroundSize: s.bgSize,
-                backgroundPosition: `${s.bgPosX}% 0`,
-                backfaceVisibility: "hidden",
-                transform: `rotateY(${s.a}deg) translateZ(${r}cqw)${s.flip ? " scaleX(-1)" : ""}`,
-              }}
-            />
-          ))}
-
-          {/* one smooth light/shade pass over the whole cylinder (no per-strip seams), clipped to the silhouette */}
+        {/* the pack: ONE crisp photo (no strips, no CSS filters, so the browser samples the full-res image).
+            Depth of field = crossfade to a pre-blurred twin; haze = a tint clipped to the silhouette. */}
+        <div className="absolute inset-0">
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              opacity: sharpO,
+              backgroundImage: `url(${it.src})`,
+              backgroundSize: "100% 100%",
+              backgroundRepeat: "no-repeat",
+            }}
+          />
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              opacity: softO,
+              backgroundImage: `url(${it.src.replace(".png", "-soft.webp")})`,
+              backgroundSize: "100% 100%",
+              backgroundRepeat: "no-repeat",
+            }}
+          />
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              opacity: hazeO,
+              backgroundColor: "#d6c5a0",
+              WebkitMaskImage: `url(${it.src})`,
+              maskImage: `url(${it.src})`,
+              WebkitMaskSize: "100% 100%",
+              maskSize: "100% 100%",
+              WebkitMaskRepeat: "no-repeat",
+              maskRepeat: "no-repeat",
+            }}
+          />
+          {/* soft light/shade across the form, clipped to the silhouette */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0"
@@ -486,10 +456,10 @@ function Pack({
               WebkitMaskRepeat: "no-repeat",
               maskRepeat: "no-repeat",
               background:
-                "linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 70%, rgba(40,24,8,.26) 100%), linear-gradient(90deg, rgba(30,18,6,.5) 0%, rgba(30,18,6,.12) 9%, rgba(255,255,255,0) 19%, rgba(255,255,255,.5) 29%, rgba(255,255,255,0) 39%, rgba(255,255,255,0) 64%, rgba(255,255,255,.14) 74%, rgba(30,18,6,.14) 86%, rgba(30,18,6,.55) 100%)",
+                "linear-gradient(180deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0) 72%, rgba(40,24,8,.2) 100%), linear-gradient(90deg, rgba(30,18,6,.34) 0%, rgba(30,18,6,.08) 9%, rgba(255,255,255,0) 19%, rgba(255,255,255,.3) 29%, rgba(255,255,255,0) 39%, rgba(255,255,255,0) 66%, rgba(30,18,6,.1) 86%, rgba(30,18,6,.36) 100%)",
             }}
           />
-        </motion.div>
+        </div>
       </motion.div>
       <span className="sr-only">{it.name}</span>
     </div>
