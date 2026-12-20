@@ -80,8 +80,8 @@ const PACK_STEP = 360 / items.length;
 const AUTO_SPEED = 14; // degrees per second
 
 // ---- cylinder strip table (same for every pack) ----
-const STEP = 6; // degrees per strip (smaller = smoother, heavier)
-const MAX = 108; // strips go a bit past 90° so edges stay closed
+const STEP = 5; // degrees per strip (smaller = smoother, heavier)
+const MAX = 92; // strips go a bit past 90° so edges stay closed
 const D = Math.PI / 180;
 const strips = (() => {
   const out: {
@@ -104,7 +104,15 @@ const strips = (() => {
     // light from upper-left: bright on the left/centre, falling off toward the right and the back
     const front = Math.abs(a) <= 90;
     const shade = front
-      ? Math.min(1.04, Math.max(0.6, 0.62 + 0.46 * Math.cos((a + 24) * D)))
+      ? Math.min(
+          1.12,
+          Math.max(
+            0.5,
+            0.52 +
+              0.5 * Math.cos((a + 28) * D) +
+              0.2 * Math.exp(-(((a + 34) / 9) ** 2)),
+          ),
+        )
       : 0.5;
     out.push({
       a,
@@ -227,10 +235,26 @@ export default function Showcase3D({
           dragging.current = false;
         }}
       >
+        {/* studio backdrop: lit wall + honed stone floor, edges faded into the hero */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/studio-plate.webp"
+          alt=""
+          aria-hidden
+          draggable={false}
+          className="pointer-events-none absolute -inset-x-[12%] -top-[8%] h-[112%] w-[124%] max-w-none object-cover"
+          style={{
+            WebkitMaskImage:
+              "radial-gradient(closest-side, #000 52%, transparent 98%)",
+            maskImage:
+              "radial-gradient(closest-side, #000 52%, transparent 98%)",
+          }}
+        />
+
         {/* soft window light behind the scene (static, like a real studio) */}
         <div
           aria-hidden
-          className="absolute inset-x-[4%] top-[6%] bottom-[16%] rounded-full bg-[radial-gradient(closest-side,rgba(255,240,205,.7),transparent)] opacity-70 blur-2xl"
+          className="absolute inset-x-[4%] top-[6%] bottom-[16%] rounded-full bg-[radial-gradient(closest-side,rgba(255,240,205,.7),transparent)] opacity-35 blur-2xl"
         />
 
         {/* camera tilt */}
@@ -250,7 +274,7 @@ export default function Showcase3D({
             style={{
               transform: "rotateX(90deg)",
               background:
-                "radial-gradient(closest-side, rgba(255,248,230,.6), rgba(228,208,164,.3) 55%, rgba(228,208,164,0) 100%)",
+                "radial-gradient(closest-side, rgba(255,246,222,.38), rgba(228,208,164,.16) 55%, rgba(228,208,164,0) 100%)",
             }}
           />
 
@@ -322,17 +346,7 @@ function Pack({
   const face = useTransform(angle, (v) => -0.8 * (v + i * PACK_STEP));
   // 1 = pack in front, -1 = pack at the back
   const facing = useTransform(angle, (v) => Math.cos((v + i * PACK_STEP) * D));
-  const gloss = useTransform(facing, (c) => 0.3 + 0.7 * Math.max(0, c));
   const haze = useTransform(facing, (c) => ((1 - c) / 2) * 0.42);
-  const sil = {
-    WebkitMaskImage: `url(${it.src})`,
-    maskImage: `url(${it.src})`,
-    WebkitMaskSize: "100% 100%",
-    maskSize: "100% 100%",
-    WebkitMaskRepeat: "no-repeat",
-    maskRepeat: "no-repeat",
-  } as const;
-
   return (
     // place this pack on the ring
     <div
@@ -349,6 +363,7 @@ function Pack({
           width: `${widthCqw}cqw`,
           transformStyle: "preserve-3d",
           rotateY: face,
+          ["--haze" as string]: haze,
         }}
       >
         {/* contact shadows lying flat on the floor: broad soft one + tight dark one right under the pack */}
@@ -365,7 +380,18 @@ function Pack({
         />
         <div
           aria-hidden
-          className="absolute left-1/2 rounded-[50%] bg-[#1c1206]/75 blur-[4px]"
+          className="absolute left-1/2 rounded-[50%] bg-[#3a260c]/35 blur-[10px]"
+          style={{
+            width: "150%",
+            height: `${Math.max(it.height * 0.1, 5)}cqw`,
+            bottom: `-${Math.max(it.height * 0.05, 2.5)}cqw`,
+            marginLeft: "-28%",
+            transform: "rotateX(90deg)",
+          }}
+        />
+        <div
+          aria-hidden
+          className="absolute left-1/2 rounded-[50%] bg-[#1c1206]/80 blur-[3px]"
           style={{
             width: "118%",
             height: "3.2cqw",
@@ -384,8 +410,8 @@ function Pack({
             backgroundSize: "100% 100%",
             backgroundRepeat: "no-repeat",
             transform: "scaleY(-1)",
-            opacity: 0.5,
-            filter: "blur(1.2px) brightness(.92)",
+            opacity: 0.55,
+            filter: "blur(1.4px) brightness(.9)",
             WebkitMaskImage:
               "linear-gradient(to top, rgba(0,0,0,.55), transparent 48%)",
             maskImage:
@@ -411,36 +437,12 @@ function Pack({
                 backgroundRepeat: "no-repeat",
                 backgroundSize: s.bgSize,
                 backgroundPosition: `${s.bgPosX}% 0`,
+                backfaceVisibility: "hidden",
                 transform: `rotateY(${s.a}deg) translateZ(${r}cqw)${s.flip ? " scaleX(-1)" : ""}`,
-                filter: `brightness(${s.shade.toFixed(3)})`,
+                filter: `brightness(calc(${s.shade.toFixed(3)} * (1 - var(--haze) * 0.45)))`,
               }}
             />
           ))}
-
-          {/* glossy highlight + edge falloff, clipped to the pack's silhouette */}
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              ...sil,
-              opacity: gloss,
-              transform: `translateZ(${(r + 0.25).toFixed(2)}cqw)`,
-              background:
-                "linear-gradient(180deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 72%, rgba(30,18,6,.24) 100%), linear-gradient(90deg, rgba(30,18,6,.36) 0%, rgba(30,18,6,0) 14%, rgba(255,255,255,0) 23%, rgba(255,255,255,.46) 30%, rgba(255,255,255,0) 39%, rgba(255,255,255,0) 66%, rgba(255,255,255,.16) 76%, rgba(255,255,255,0) 84%, rgba(30,18,6,.2) 90%, rgba(30,18,6,.58) 100%)",
-            }}
-          />
-
-          {/* distance haze: packs at the back look farther away and softer */}
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              ...sil,
-              opacity: haze,
-              transform: `translateZ(${(r + 0.4).toFixed(2)}cqw)`,
-              backgroundColor: "#d6c5a0",
-            }}
-          />
         </div>
       </motion.div>
       <span className="sr-only">{it.name}</span>
