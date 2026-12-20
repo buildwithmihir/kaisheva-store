@@ -9,7 +9,7 @@ export default function Shop() {
   return (
     <>
       <PageHeader label="The Collection" title="Shop">Four essentials for a considered daily ritual.</PageHeader>
-      <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-x-3 gap-y-10 px-5 pb-20 sm:gap-x-5 md:px-10 lg:grid-cols-4 lg:gap-x-6">
+      <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-x-3 gap-y-10 px-5 pb-20 sm:gap-x-5 md:grid-cols-4 md:px-10 lg:gap-x-6">
         {getProducts().map((p, i) => <ProductCard key={p.slug} product={p} priority={i < 2} />)}
       </div>
     </>

@@ -24,7 +24,7 @@ export default function Home() {
           </div>
           <Link href="/shop" className="label link-u hidden sm:block">View all products</Link>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-10 sm:gap-x-5 md:grid-cols-4 lg:gap-x-6">
           {products.map((p, i) => (
             <Reveal key={p.slug} delay={(i % 4) * 0.06} y={18} className="h-full"><ProductCard product={p} /></Reveal>
           ))}

@@ -25,6 +25,14 @@ export type Product = {
   details: { title: string; body: string }[];
   inStock: boolean;
   maxPerOrder: number;
+  /** Optional lifestyle photos for the themed product page (put files in /public/theme). */
+  bannerImage?: string;
+  lifestyleImage?: string;
+  /** Optional merchant-supplied copy for the themed page. Claims must be substantiated before launch. */
+  tagline?: string;
+  benefits?: string[];
+  usage?: string;
+  suitability?: string[];
 };
 
 export const products: Product[] = [
@@ -45,6 +53,12 @@ export const products: Product[] = [
     details: [],
     inStock: true,
     maxPerOrder: 10,
+    bannerImage: "/theme/moon-glow-banner.jpg",
+    lifestyleImage: "/theme/moon-glow-hands.jpg",
+    tagline: "A premium night repair cream designed to:",
+    benefits: ["Reduce pigmentation", "Fade acne marks", "Improve skin glow", "Smooth fine lines", "Support even skin tone"],
+    usage: "Night application on double-cleansed skin.",
+    suitability: ["Suitable for all skin types.", "For men and women."],
   },
   {
     slug: "sunscreen",
